@@ -8,9 +8,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MoreHorizontal, PlusCircle, MessageSquare, IndianRupee } from "lucide-react";
+import { MoreHorizontal, PlusCircle, MessageSquare, IndianRupee, Eye } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
+import { useRouter } from "next/navigation";
 
 const initialCustomers = [
   { id: 'CUST001', name: 'Arjun Kumar', phone: '9876543210', address: '123, MG Road, Bangalore', pending: 2500, photoUrl: 'https://placehold.co/40x40.png' },
@@ -21,10 +22,13 @@ const initialCustomers = [
 
 export default function CustomersPage() {
     const { toast } = useToast();
+    const router = useRouter();
     const [customers, setCustomers] = useState(initialCustomers);
     const [isDialogOpen, setDialogOpen] = useState(false);
     const [isPaymentDialogOpen, setPaymentDialogOpen] = useState(false);
+    const [isHistoryDialogOpen, setHistoryDialogOpen] = useState(false);
     const [selectedCustomer, setSelectedCustomer] = useState(null);
+    const [customerHistory, setCustomerHistory] = useState([]);
     const [formData, setFormData] = useState({ name: '', phone: '', address: '' });
     const [paymentAmount, setPaymentAmount] = useState(0);
     const [photoPreview, setPhotoPreview] = useState(null);
@@ -98,6 +102,20 @@ export default function CustomersPage() {
         setPaymentDialogOpen(false);
         setPaymentAmount(0);
     };
+    
+    const openHistoryDialog = (customer) => {
+        setSelectedCustomer(customer);
+        const savedInvoices = JSON.parse(localStorage.getItem('invoices') || '[]');
+        const history = savedInvoices.filter(inv => inv.customer.id === customer.id);
+        setCustomerHistory(history);
+        setHistoryDialogOpen(true);
+    };
+
+    const closeHistoryDialog = () => {
+        setSelectedCustomer(null);
+        setCustomerHistory([]);
+        setHistoryDialogOpen(false);
+    };
 
     const handlePaymentSubmit = () => {
         if (!selectedCustomer || paymentAmount <= 0) return;
@@ -126,7 +144,7 @@ export default function CustomersPage() {
     };
 
     const handleWhatsAppReminder = (customer) => {
-        const message = `Hello ${customer.name}, this is a friendly reminder that your payment of ₹${customer.pending.toFixed(2)} is due. Please clear it at your earliest convenience. Thank you! – ${'PV Subramaniam Electricals'}`;
+        const message = `Hello ${customer.name}, this is a friendly reminder that your payment of ₹${customer.pending.toFixed(2)} is due. Please clear it at your earliest convenience. Thank you! – PV Subramaniam Electricals`;
         const whatsappUrl = `https://wa.me/${customer.phone}?text=${encodeURIComponent(message)}`;
         window.open(whatsappUrl, '_blank');
     };
@@ -183,7 +201,7 @@ export default function CustomersPage() {
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
                                                 <DropdownMenuItem onClick={() => openDialog(customer)}>Edit Details</DropdownMenuItem>
-                                                <DropdownMenuItem>View History</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => openHistoryDialog(customer)}>View History</DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 {customer.pending > 0 && (
                                                   <>
@@ -277,6 +295,54 @@ export default function CustomersPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            
+            <Dialog open={isHistoryDialogOpen} onOpenChange={setHistoryDialogOpen}>
+                <DialogContent className="sm:max-w-2xl" onEscapeKeyDown={closeHistoryDialog}>
+                    <DialogHeader>
+                        <DialogTitle>Invoice History: {selectedCustomer?.name}</DialogTitle>
+                        <DialogDescription>
+                            Showing all past invoices for this customer.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="max-h-[60vh] overflow-y-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Invoice ID</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead className="text-right">Amount</TableHead>
+                                    <TableHead className="text-right">Action</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {customerHistory.length > 0 ? customerHistory.map(invoice => (
+                                    <TableRow key={invoice.id}>
+                                        <TableCell className="font-medium">{invoice.id}</TableCell>
+                                        <TableCell>{new Date(invoice.date).toLocaleDateString()}</TableCell>
+                                        <TableCell className="text-right">₹{invoice.total.toFixed(2)}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button variant="ghost" size="icon" onClick={() => router.push(`/invoices?view=${invoice.id}`)}>
+                                                <Eye className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="text-center h-24 text-muted-foreground">
+                                            No invoice history found for this customer.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={closeHistoryDialog}>Close</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
+
+    

@@ -1,6 +1,7 @@
 
 "use client";
 import { useState, useEffect } from "react";
+import { useSearchParams } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,13 +14,21 @@ export default function InvoicesPage() {
     const [invoices, setInvoices] = useState([]);
     const [selectedInvoice, setSelectedInvoice] = useState(null);
     const [isDialogOpen, setDialogOpen] = useState(false);
+    const searchParams = useSearchParams();
 
     useEffect(() => {
         const savedInvoices = JSON.parse(localStorage.getItem('invoices') || '[]');
-        // Sort by date descending
         savedInvoices.sort((a, b) => new Date(b.date) - new Date(a.date));
         setInvoices(savedInvoices);
-    }, []);
+
+        const invoiceIdToView = searchParams.get('view');
+        if (invoiceIdToView) {
+            const invoice = savedInvoices.find(inv => inv.id === invoiceIdToView);
+            if (invoice) {
+                viewInvoice(invoice);
+            }
+        }
+    }, [searchParams]);
 
     const viewInvoice = (invoice) => {
         setSelectedInvoice(invoice);
@@ -171,3 +180,5 @@ export default function InvoicesPage() {
         </div>
     );
 }
+
+    
