@@ -53,7 +53,7 @@ const MobileSidebarTrigger = () => {
         return null;
     }
     return (
-        <SidebarTrigger className="sm:hidden">
+        <SidebarTrigger className="md:hidden">
             <Menu />
         </SidebarTrigger>
     )
@@ -115,10 +115,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:justify-end sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:px-6">
             <MobileSidebarTrigger />
             
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 md:flex-1 md:justify-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="icon" className="h-8 w-8 rounded-full">
