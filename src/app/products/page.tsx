@@ -12,6 +12,7 @@ import { MoreHorizontal, PlusCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useToast } from "@/hooks/use-toast";
 
 const initialProducts = [
   { id: 'PROD001', name: 'Havells Ceiling Fan', brand: 'Havells', category: 'Fans', cost: 1800, price: 2200, stock: 30, photoUrl: 'https://placehold.co/40x40.png', "data-ai-hint": "ceiling fan" },
@@ -23,11 +24,24 @@ const initialProducts = [
 const lowStockThreshold = 20;
 
 export default function ProductsPage() {
-    const [products, setProducts] = useState(initialProducts);
+    const { toast } = useToast();
+    const [products, setProducts] = useState([]);
     const [isDialogOpen, setDialogOpen] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [formData, setFormData] = useState({ name: '', brand: '', category: '', cost: '', price: '', stock: '' });
     const [photoPreview, setPhotoPreview] = useState(null);
+    const [searchTerm, setSearchTerm] = useState("");
+
+    useEffect(() => {
+        const savedProducts = JSON.parse(localStorage.getItem('products') || 'null');
+        if (savedProducts) {
+            setProducts(savedProducts);
+        } else {
+            // First time load, set initial products
+            setProducts(initialProducts);
+            localStorage.setItem('products', JSON.stringify(initialProducts));
+        }
+    }, []);
 
     useEffect(() => {
         if (selectedProduct) {
@@ -44,7 +58,7 @@ export default function ProductsPage() {
             setFormData({ name: '', brand: '', category: '', cost: '', price: '', stock: '' });
             setPhotoPreview(null);
         }
-    }, [selectedProduct]);
+    }, [selectedProduct, isDialogOpen]);
 
     const handleInputChange = (e) => {
         const { id, value } = e.target;
@@ -71,20 +85,28 @@ export default function ProductsPage() {
             photoUrl: photoPreview || 'https://placehold.co/40x40.png'
         };
 
+        let updatedProducts;
         if (selectedProduct) {
-            setProducts(products.map(p => p.id === selectedProduct.id ? { ...selectedProduct, ...productData } : p));
+            updatedProducts = products.map(p => p.id === selectedProduct.id ? { ...selectedProduct, ...productData } : p);
+            toast({ title: "Product Updated", description: `${productData.name} has been updated.` });
         } else {
             const newProduct = {
-                id: `PROD${String(products.length + 1).padStart(3, '0')}`,
+                id: `PROD-${Date.now()}`,
                 ...productData
             };
-            setProducts([...products, newProduct]);
+            updatedProducts = [...products, newProduct];
+            toast({ title: "Product Added", description: `${productData.name} has been added.` });
         }
+        setProducts(updatedProducts);
+        localStorage.setItem('products', JSON.stringify(updatedProducts));
         closeDialog();
     };
 
     const handleDelete = (productId) => {
-        setProducts(products.filter(p => p.id !== productId));
+        const updatedProducts = products.filter(p => p.id !== productId);
+        setProducts(updatedProducts);
+        localStorage.setItem('products', JSON.stringify(updatedProducts));
+        toast({ title: "Product Deleted", description: "The product has been removed." });
     };
 
     const openDialog = (product = null) => {
@@ -98,6 +120,12 @@ export default function ProductsPage() {
         setPhotoPreview(null);
     };
 
+    const filteredProducts = products.filter(p =>
+        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.brand.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.category.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
     return (
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
@@ -110,6 +138,12 @@ export default function ProductsPage() {
                 <CardHeader>
                     <CardTitle>Product List</CardTitle>
                     <CardDescription>Manage your products, view stock levels, and update pricing.</CardDescription>
+                    <Input 
+                        placeholder="Search products by name, brand, category..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="max-w-sm"
+                    />
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -123,11 +157,11 @@ export default function ProductsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {products.map((product) => (
+                            {filteredProducts.map((product) => (
                                 <TableRow key={product.id}>
                                     <TableCell>
                                         <div className="flex items-center gap-4">
-                                            <Image src={product.photoUrl} alt={product.name} width={40} height={40} className="rounded-md" data-ai-hint={product['data-ai-hint']} />
+                                            <Image src={product.photoUrl || "https://placehold.co/40x40.png"} alt={product.name} width={40} height={40} className="rounded-md object-cover" data-ai-hint={product['data-ai-hint']} />
                                             <div>
                                                 <div className="font-medium">{product.name}</div>
                                                 <div className="text-sm text-muted-foreground">{product.brand}</div>
@@ -163,7 +197,7 @@ export default function ProductsPage() {
             </Card>
 
             <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-[480px]" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={closeDialog}>
+                <DialogContent className="sm:max-w-[480px]" onInteractOutside={(e) => {if(isDialogOpen) e.preventDefault()}} onEscapeKeyDown={closeDialog}>
                     <DialogHeader>
                         <DialogTitle>{selectedProduct ? 'Edit Product' : 'Add New Product'}</DialogTitle>
                         <DialogDescription>
@@ -214,3 +248,4 @@ export default function ProductsPage() {
         </div>
     );
 }
+

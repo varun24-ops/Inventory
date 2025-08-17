@@ -15,15 +15,16 @@ import { useRouter } from "next/navigation";
 
 const initialCustomers = [
   { id: 'CUST001', name: 'Arjun Kumar', phone: '9876543210', address: '123, MG Road, Bangalore', pending: 2500, photoUrl: 'https://placehold.co/40x40.png' },
-  { id: 'CUST002', name: 'Sunita Sharma', phone: '9123456789', address: '456, Park Street, Kolkata', pending: 0, photoUrl: 'https://placehold.co/40x40.png' },
-  { id: 'CUST003', name: 'Ramesh Patel', phone: '9988776655', address: '789, Gandhi Nagar, Ahmedabad', pending: 1250.50, photoUrl: 'https://placehold.co/40x40.png' },
-  { id: 'CUST004', name: 'Priya Iyer', phone: '9234567890', address: '321, Anna Salai, Chennai', pending: 0, photoUrl: 'https://placehold.co/40x40.png' },
+  { id: 'CUST002', name: 'Walk-in Customer', phone: '', address: '', pending: 0, photoUrl: 'https://placehold.co/40x40.png' },
+  { id: 'CUST003', name: 'Sunita Sharma', phone: '9123456789', address: '456, Park Street, Kolkata', pending: 0, photoUrl: 'https://placehold.co/40x40.png' },
+  { id: 'CUST004', name: 'Ramesh Patel', phone: '9988776655', address: '789, Gandhi Nagar, Ahmedabad', pending: 1250.50, photoUrl: 'https://placehold.co/40x40.png' },
+  { id: 'CUST005', name: 'Priya Iyer', phone: '9234567890', address: '321, Anna Salai, Chennai', pending: 0, photoUrl: 'https://placehold.co/40x40.png' },
 ];
 
 export default function CustomersPage() {
     const { toast } = useToast();
     const router = useRouter();
-    const [customers, setCustomers] = useState(initialCustomers);
+    const [customers, setCustomers] = useState([]);
     const [isDialogOpen, setDialogOpen] = useState(false);
     const [isPaymentDialogOpen, setPaymentDialogOpen] = useState(false);
     const [isHistoryDialogOpen, setHistoryDialogOpen] = useState(false);
@@ -32,6 +33,22 @@ export default function CustomersPage() {
     const [formData, setFormData] = useState({ name: '', phone: '', address: '' });
     const [paymentAmount, setPaymentAmount] = useState(0);
     const [photoPreview, setPhotoPreview] = useState(null);
+    const [shopDetails, setShopDetails] = useState({ name: "Your Shop" });
+
+     useEffect(() => {
+        const savedCustomers = JSON.parse(localStorage.getItem('customers') || 'null');
+        if (savedCustomers) {
+            setCustomers(savedCustomers);
+        } else {
+            setCustomers(initialCustomers);
+            localStorage.setItem('customers', JSON.stringify(initialCustomers));
+        }
+
+        const savedShopDetails = JSON.parse(localStorage.getItem('shopDetails') || 'null');
+        if(savedShopDetails) {
+            setShopDetails(savedShopDetails);
+        }
+    }, []);
 
     useEffect(() => {
         if (selectedCustomer && isDialogOpen) {
@@ -64,19 +81,22 @@ export default function CustomersPage() {
     };
 
     const handleSubmit = () => {
+        let updatedCustomers;
         if (selectedCustomer) {
-            setCustomers(customers.map(c => c.id === selectedCustomer.id ? { ...c, ...formData, photoUrl: photoPreview || c.photoUrl } : c));
+            updatedCustomers = customers.map(c => c.id === selectedCustomer.id ? { ...c, ...formData, photoUrl: photoPreview || c.photoUrl } : c);
             toast({ title: "Customer Updated", description: `${formData.name}'s details have been updated.` });
         } else {
             const newCustomer = {
-                id: `CUST${String(customers.length + 1).padStart(3, '0')}`,
+                id: `CUST${Date.now()}`,
                 ...formData,
                 pending: 0,
                 photoUrl: photoPreview || 'https://placehold.co/40x40.png',
             };
-            setCustomers([...customers, newCustomer]);
+            updatedCustomers = [...customers, newCustomer];
             toast({ title: "Customer Added", description: `${formData.name} has been added to your customer list.` });
         }
+        setCustomers(updatedCustomers);
+        localStorage.setItem('customers', JSON.stringify(updatedCustomers));
         closeDialog();
     };
     
@@ -129,11 +149,14 @@ export default function CustomersPage() {
             return;
         }
         
-        setCustomers(customers.map(c => 
+        const updatedCustomers = customers.map(c => 
             c.id === selectedCustomer.id 
             ? { ...c, pending: c.pending - paymentAmount }
             : c
-        ));
+        );
+        setCustomers(updatedCustomers);
+        localStorage.setItem('customers', JSON.stringify(updatedCustomers));
+
 
         toast({
             title: "Payment Recorded",
@@ -144,8 +167,8 @@ export default function CustomersPage() {
     };
 
     const handleWhatsAppReminder = (customer) => {
-        const message = `Hello ${customer.name}, this is a friendly reminder that your payment of ₹${customer.pending.toFixed(2)} is due. Please clear it at your earliest convenience. Thank you! – PV Subramaniam Electricals`;
-        const whatsappUrl = `https://wa.me/${customer.phone}?text=${encodeURIComponent(message)}`;
+        const message = `Hello ${customer.name}, this is a friendly reminder from ${shopDetails.name} that your payment of ₹${customer.pending.toFixed(2)} is due. Please clear it at your earliest convenience. Thank you!`;
+        const whatsappUrl = `https://wa.me/91${customer.phone}?text=${encodeURIComponent(message)}`;
         window.open(whatsappUrl, '_blank');
     };
 
@@ -209,7 +232,7 @@ export default function CustomersPage() {
                                                         <IndianRupee className="mr-2 h-4 w-4" />
                                                         Record Payment
                                                     </DropdownMenuItem>
-                                                    <DropdownMenuItem onClick={() => handleWhatsAppReminder(customer)}>
+                                                    <DropdownMenuItem onClick={() => handleWhatsAppReminder(customer)} disabled={!customer.phone}>
                                                         <MessageSquare className="mr-2 h-4 w-4" />
                                                         Send Reminder
                                                     </DropdownMenuItem>
@@ -285,6 +308,7 @@ export default function CustomersPage() {
                                  className="pl-8"
                                  value={paymentAmount}
                                  onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
+                                 max={selectedCustomer?.pending}
                                 />
                             </div>
                         </div>

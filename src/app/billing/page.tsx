@@ -1,6 +1,6 @@
 
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,40 +14,61 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-const products = [
-  { id: 1, name: "Havells Fan", price: 2200, stock: 30 },
-  { id: 2, name: "Finolex Wires 1.5mm", price: 1800, stock: 15 },
-  { id: 3, name: "Anchor Switch", price: 45, stock: 250 },
-  { id: 4, name: "LED Bulb 9W", price: 120, stock: 500 },
-];
-
-const customers = [
-    { id: 'CUST001', name: 'Arjun Kumar', phone: '9876543210' },
-    { id: 'CUST002', name: 'Walk-in Customer', phone: '' },
-    { id: 'CUST003', name: 'Sunita Sharma', phone: '9876543211' },
-];
-
-const shopDetails = {
-    name: "PV Subramaniam Electricals",
-    address: "123, Main Bazaar, Near Clock Tower, Anytown, 123456",
-    phone: "9876543210",
-    gstin: "29ABCDE1234F1Z5",
-};
-
 export default function BillingPage() {
   const { toast } = useToast();
   const router = useRouter();
   const [cart, setCart] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [discount, setDiscount] = useState(0);
-  const [selectedCustomerId, setSelectedCustomerId] = useState('CUST002');
+  const [selectedCustomerId, setSelectedCustomerId] = useState('CUST002'); // Default to Walk-in
   const [isInvoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
   const [lastInvoice, setLastInvoice] = useState(null);
 
+  // Data states
+  const [products, setProducts] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [shopDetails, setShopDetails] = useState({});
+
+  useEffect(() => {
+    // Load data from localStorage
+    const savedProducts = JSON.parse(localStorage.getItem('products') || '[]');
+    const savedCustomers = JSON.parse(localStorage.getItem('customers') || '[]');
+    const savedShopDetails = JSON.parse(localStorage.getItem('shopDetails') || '{}');
+    
+    setProducts(savedProducts);
+    setCustomers(savedCustomers.length > 0 ? savedCustomers : [
+        { id: 'CUST001', name: 'Arjun Kumar', phone: '9876543210' },
+        { id: 'CUST002', name: 'Walk-in Customer', phone: '' },
+        { id: 'CUST003', name: 'Sunita Sharma', phone: '9876543211' },
+    ]);
+    setShopDetails(Object.keys(savedShopDetails).length > 0 ? savedShopDetails : {
+        name: "PV Subramaniam Electricals",
+        address: "123, Main Bazaar, Near Clock Tower, Anytown, 123456",
+        phone: "9876543210",
+        gstin: "29ABCDE1234F1Z5",
+    });
+
+    const walkinCustomer = savedCustomers.find(c => c.name === 'Walk-in Customer');
+    if (walkinCustomer) {
+        setSelectedCustomerId(walkinCustomer.id);
+    } else {
+        setSelectedCustomerId('CUST002');
+    }
+
+  }, []);
+
   const addToCart = (product) => {
+    if(product.stock <= 0) {
+        toast({ variant: "destructive", title: "Out of Stock", description: `${product.name} is out of stock.` });
+        return;
+    }
     setCart((prevCart) => {
       const existing = prevCart.find((item) => item.id === product.id);
       if (existing) {
+         if (existing.quantity >= product.stock) {
+            toast({ variant: "destructive", title: "Stock Limit Reached", description: `Cannot add more of ${product.name}.` });
+            return prevCart;
+        }
         return prevCart.map((item) =>
           item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
         );
@@ -57,6 +78,11 @@ export default function BillingPage() {
   };
 
   const updateQuantity = (productId, quantity) => {
+    const product = products.find(p => p.id === productId);
+    if (quantity > product.stock) {
+        toast({ variant: "destructive", title: "Stock Limit Reached", description: `Only ${product.stock} units of ${product.name} available.` });
+        return;
+    }
     if (quantity < 1) {
       removeFromCart(productId);
     } else {
@@ -76,7 +102,8 @@ export default function BillingPage() {
     setCart([]);
     setDiscount(0);
     setSearchTerm("");
-    setSelectedCustomerId('CUST002');
+    const walkinCustomer = customers.find(c => c.name === 'Walk-in Customer');
+    setSelectedCustomerId(walkinCustomer ? walkinCustomer.id : 'CUST002');
   };
   
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
@@ -107,7 +134,28 @@ export default function BillingPage() {
           shopDetails
       };
 
-      // Save to local storage
+      // Update product stock
+      const updatedProducts = [...products];
+      cart.forEach(cartItem => {
+          const productIndex = updatedProducts.findIndex(p => p.id === cartItem.id);
+          if (productIndex !== -1) {
+              updatedProducts[productIndex].stock -= cartItem.quantity;
+          }
+      });
+      setProducts(updatedProducts);
+      localStorage.setItem('products', JSON.stringify(updatedProducts));
+
+      // Update customer pending dues
+      const updatedCustomers = [...customers];
+      const customerIndex = updatedCustomers.findIndex(c => c.id === selectedCustomerId);
+      if(customerIndex !== -1) {
+          updatedCustomers[customerIndex].pending = (updatedCustomers[customerIndex].pending || 0) + total;
+      }
+      setCustomers(updatedCustomers);
+      localStorage.setItem('customers', JSON.stringify(updatedCustomers));
+
+
+      // Save invoice to local storage
       const savedInvoices = JSON.parse(localStorage.getItem('invoices') || '[]');
       savedInvoices.push(invoice);
       localStorage.setItem('invoices', JSON.stringify(savedInvoices));
@@ -190,10 +238,12 @@ export default function BillingPage() {
                 {filteredProducts.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell className="font-medium">{product.name}</TableCell>
-                    <TableCell>{product.stock}</TableCell>
+                    <TableCell>
+                        <Badge variant={product.stock < 20 ? 'destructive' : 'secondary'}>{product.stock}</Badge>
+                    </TableCell>
                     <TableCell>₹{product.price.toFixed(2)}</TableCell>
                     <TableCell className="text-right">
-                      <Button size="sm" onClick={() => addToCart(product)}>Add</Button>
+                      <Button size="sm" onClick={() => addToCart(product)} disabled={product.stock <= 0}>Add</Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -230,7 +280,7 @@ export default function BillingPage() {
             {cart.length === 0 ? (
                 <p className="text-muted-foreground text-center">Your bill is empty</p>
             ) : (
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-4 max-h-64 overflow-y-auto pr-2">
                     {cart.map(item => (
                         <div key={item.id} className="flex items-center justify-between">
                             <div>
@@ -280,8 +330,8 @@ export default function BillingPage() {
             <Button className="w-full" onClick={() => handleSave(false)}>
                 <Save className="mr-2 h-4 w-4" /> Save Invoice
             </Button>
-            <Button variant="outline" className="w-full" onClick={() => handleSave(true)}>
-                <Eye className="mr-2 h-4 w-4" /> View as PDF
+            <Button variant="secondary" className="w-full" onClick={() => handleSave(true)}>
+                <Printer className="mr-2 h-4 w-4" /> Save & Print
             </Button>
           </CardFooter>
         </Card>

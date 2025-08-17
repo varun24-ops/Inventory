@@ -1,6 +1,6 @@
 
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,15 +9,26 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 
+const defaultShopDetails = {
+    name: "PV Subramaniam Electricals",
+    address: "123, Main Bazaar, Near Clock Tower, Anytown, 123456",
+    phone: "9876543210",
+    gstin: "29ABCDE1234F1Z5",
+    logo: "https://placehold.co/80x80.png"
+};
+
 export default function SettingsPage() {
     const { toast } = useToast();
-    const [shopDetails, setShopDetails] = useState({
-        name: "PV Subramaniam Electricals",
-        address: "123, Main Bazaar, Near Clock Tower, Anytown, 123456",
-        phone: "9876543210",
-        gstin: "29ABCDE1234F1Z5",
-    });
-    const [logoPreview, setLogoPreview] = useState("https://placehold.co/80x80.png");
+    const [shopDetails, setShopDetails] = useState(defaultShopDetails);
+    const [logoPreview, setLogoPreview] = useState(defaultShopDetails.logo);
+
+    useEffect(() => {
+        const savedDetails = JSON.parse(localStorage.getItem('shopDetails') || 'null');
+        if (savedDetails) {
+            setShopDetails(savedDetails);
+            setLogoPreview(savedDetails.logo || defaultShopDetails.logo);
+        }
+    }, []);
 
     const handleInputChange = (e) => {
         const { id, value } = e.target;
@@ -29,14 +40,16 @@ export default function SettingsPage() {
             const file = e.target.files[0];
             const reader = new FileReader();
             reader.onloadend = () => {
-                setLogoPreview(reader.result as string);
+                const result = reader.result as string;
+                setLogoPreview(result);
+                setShopDetails(prev => ({...prev, logo: result}));
             };
             reader.readAsDataURL(file);
         }
     };
     
     const handleSaveChanges = () => {
-        console.log("Saving changes:", { ...shopDetails, logo: logoPreview });
+        localStorage.setItem('shopDetails', JSON.stringify(shopDetails));
         toast({
             title: "Settings Saved",
             description: "Your shop details have been updated successfully.",
@@ -57,7 +70,7 @@ export default function SettingsPage() {
                     <div className="flex items-center gap-4">
                         <Avatar className="h-20 w-20">
                             <AvatarImage src={logoPreview} alt="Shop Logo" data-ai-hint="company logo" />
-                            <AvatarFallback>PV</AvatarFallback>
+                            <AvatarFallback>{shopDetails.name.substring(0,2).toUpperCase()}</AvatarFallback>
                         </Avatar>
                         <div className="grid gap-1.5">
                             <Label htmlFor="logo">Shop Logo</Label>
