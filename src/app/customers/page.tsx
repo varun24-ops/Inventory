@@ -50,7 +50,7 @@ export default function CustomersPage() {
             const file = e.target.files[0];
             const reader = new FileReader();
             reader.onloadend = () => {
-                setPhotoPreview(reader.result);
+                setPhotoPreview(reader.result as string);
             };
             reader.readAsDataURL(file);
         }
