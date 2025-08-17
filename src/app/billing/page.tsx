@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Minus, Trash2, Save, Eye, QrCode } from "lucide-react";
+import { Search, Plus, Minus, Trash2, Save, Eye, QrCode, FileText } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -111,7 +111,7 @@ export default function BillingPage() {
   const gst = subtotal * 0.18;
   const total = subtotal + gst - discount;
 
-  const handleSave = (print = false) => {
+  const handleSave = (view = false) => {
       if (cart.length === 0) {
           toast({
               variant: "destructive",
@@ -163,7 +163,7 @@ export default function BillingPage() {
 
       setLastInvoice(invoice);
 
-      const action = print ? "saved and is ready for viewing" : "saved";
+      const action = view ? "saved and is ready for viewing" : "saved";
       toast({
           title: "Invoice Saved",
           description: `The invoice has been successfully ${action}.`,
@@ -174,7 +174,7 @@ export default function BillingPage() {
           ),
       });
 
-      if (print) {
+      if (view) {
           setInvoiceDialogOpen(true);
       } else {
           resetBill();
@@ -334,6 +334,9 @@ export default function BillingPage() {
             <Button variant="secondary" className="w-full" onClick={() => handleSave(true)}>
                 <Printer className="mr-2 h-4 w-4" /> Save & Print
             </Button>
+            <Button variant="outline" className="w-full" onClick={() => handleSave(true)}>
+                <FileText className="mr-2 h-4 w-4" /> View as PDF
+            </Button>
           </CardFooter>
         </Card>
       </div>
@@ -419,5 +422,3 @@ export default function BillingPage() {
     </div>
   );
 }
-
-    
