@@ -61,9 +61,10 @@ const MobileSidebarTrigger = () => {
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
 
   return (
-    <SidebarProvider>
+    <>
       <Sidebar>
         <SidebarContent>
           <SidebarHeader className="p-4">
@@ -79,6 +80,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   asChild
                   isActive={pathname.startsWith(item.href)}
                   tooltip={item.label}
+                  onClick={() => setOpenMobile(false)}
                 >
                   <Link href={item.href}>
                     <item.icon />
@@ -92,7 +94,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname.startsWith('/settings')} tooltip="Settings">
+                <SidebarMenuButton asChild isActive={pathname.startsWith('/settings')} tooltip="Settings" onClick={() => setOpenMobile(false)}>
                     <Link href="/settings">
                         <Settings />
                         <span>Settings</span>
@@ -115,7 +117,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:justify-between sm:px-6 md:justify-end">
             <MobileSidebarTrigger />
             
             <div className="flex items-center gap-4 md:flex-1 md:justify-end">
@@ -151,6 +153,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {children}
         </main>
       </SidebarInset>
-    </SidebarProvider>
+    </>
   );
 }
