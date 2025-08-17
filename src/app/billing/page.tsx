@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Minus, Trash2, Save, Printer, QrCode, Eye } from "lucide-react";
+import { Search, Plus, Minus, Trash2, Save, Eye, QrCode } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Printer } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 const products = [
   { id: 1, name: "Havells Fan", price: 2200, stock: 30 },
@@ -34,11 +36,13 @@ const shopDetails = {
 
 export default function BillingPage() {
   const { toast } = useToast();
+  const router = useRouter();
   const [cart, setCart] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [discount, setDiscount] = useState(0);
   const [selectedCustomerId, setSelectedCustomerId] = useState('CUST002');
   const [isInvoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
+  const [lastInvoice, setLastInvoice] = useState(null);
 
   const addToCart = (product) => {
     setCart((prevCart) => {
@@ -74,6 +78,10 @@ export default function BillingPage() {
     setSearchTerm("");
     setSelectedCustomerId('CUST002');
   };
+  
+  const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const gst = subtotal * 0.18;
+  const total = subtotal + gst - discount;
 
   const handleSave = (print = false) => {
       if (cart.length === 0) {
@@ -85,10 +93,36 @@ export default function BillingPage() {
           return;
       }
       
-      const action = print ? "saved and is ready for printing" : "saved";
+      const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
+
+      const invoice = {
+          id: `INV-${Date.now()}`,
+          date: new Date().toISOString(),
+          customer: selectedCustomer,
+          items: cart,
+          subtotal,
+          gst,
+          discount,
+          total,
+          shopDetails
+      };
+
+      // Save to local storage
+      const savedInvoices = JSON.parse(localStorage.getItem('invoices') || '[]');
+      savedInvoices.push(invoice);
+      localStorage.setItem('invoices', JSON.stringify(savedInvoices));
+
+      setLastInvoice(invoice);
+
+      const action = print ? "saved and is ready for viewing" : "saved";
       toast({
           title: "Invoice Saved",
           description: `The invoice has been successfully ${action}.`,
+          action: (
+              <Button variant="outline" size="sm" onClick={() => router.push('/invoices')}>
+                  View Invoices
+              </Button>
+          ),
       });
 
       if (print) {
@@ -116,10 +150,6 @@ export default function BillingPage() {
       resetBill();
   };
   
-  const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const gst = subtotal * 0.18;
-  const total = subtotal + gst - discount;
-
   const filteredProducts = products.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
@@ -265,61 +295,70 @@ export default function BillingPage() {
                         Review the invoice below. You can print it or save it as a PDF.
                     </DialogDescription>
                 </DialogHeader>
-                <div id="invoice-print-area" className="text-sm">
-                    <div className="mb-4">
-                        <h2 className="font-bold text-lg">{shopDetails.name}</h2>
-                        <p>{shopDetails.address}</p>
-                        <p>Phone: {shopDetails.phone}</p>
-                        <p>GSTIN: {shopDetails.gstin}</p>
-                    </div>
-                    <div className="mb-4">
-                        <h3 className="font-bold">Bill To:</h3>
-                        <p>{selectedCustomer?.name}</p>
-                        <p>{selectedCustomer?.phone}</p>
-                    </div>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Product</TableHead>
-                                <TableHead className="text-right">Quantity</TableHead>
-                                <TableHead className="text-right">Price</TableHead>
-                                <TableHead className="text-right">Amount</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {cart.map(item => (
-                                <TableRow key={item.id}>
-                                    <TableCell>{item.name}</TableCell>
-                                    <TableCell className="text-right">{item.quantity}</TableCell>
-                                    <TableCell className="text-right">₹{item.price.toFixed(2)}</TableCell>
-                                    <TableCell className="text-right">₹{(item.price * item.quantity).toFixed(2)}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                    <div className="mt-4 flex justify-end">
-                        <div className="w-64 space-y-2">
-                             <div className="flex justify-between">
-                                <span>Subtotal:</span>
-                                <span>₹{subtotal.toFixed(2)}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span>GST (18%):</span>
-                                <span>₹{gst.toFixed(2)}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span>Discount:</span>
-                                <span>- ₹{discount.toFixed(2)}</span>
-                            </div>
-                            <div className="flex justify-between font-bold text-base">
-                                <span>Total:</span>
-                                <span>₹{total.toFixed(2)}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                {lastInvoice && (
+                  <div id="invoice-print-area" className="text-sm">
+                      <div className="mb-4 text-center">
+                          <h2 className="font-bold text-lg">{lastInvoice.shopDetails.name}</h2>
+                          <p>{lastInvoice.shopDetails.address}</p>
+                          <p>Phone: {lastInvoice.shopDetails.phone} | GSTIN: {lastInvoice.shopDetails.gstin}</p>
+                      </div>
+                      <Separator className="my-4"/>
+                      <div className="mb-4 grid grid-cols-2">
+                          <div>
+                              <h3 className="font-bold">Bill To:</h3>
+                              <p>{lastInvoice.customer.name}</p>
+                              <p>{lastInvoice.customer.phone}</p>
+                          </div>
+                          <div className="text-right">
+                               <p><span className="font-bold">Invoice #:</span> {lastInvoice.id}</p>
+                               <p><span className="font-bold">Date:</span> {new Date(lastInvoice.date).toLocaleDateString()}</p>
+                          </div>
+                      </div>
+                      <Table>
+                          <TableHeader>
+                              <TableRow>
+                                  <TableHead>Product</TableHead>
+                                  <TableHead className="text-right">Quantity</TableHead>
+                                  <TableHead className="text-right">Price</TableHead>
+                                  <TableHead className="text-right">Amount</TableHead>
+                              </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                              {lastInvoice.items.map(item => (
+                                  <TableRow key={item.id}>
+                                      <TableCell>{item.name}</TableCell>
+                                      <TableCell className="text-right">{item.quantity}</TableCell>
+                                      <TableCell className="text-right">₹{item.price.toFixed(2)}</TableCell>
+                                      <TableCell className="text-right">₹{(item.price * item.quantity).toFixed(2)}</TableCell>
+                                  </TableRow>
+                              ))}
+                          </TableBody>
+                      </Table>
+                      <div className="mt-4 flex justify-end">
+                          <div className="w-64 space-y-2">
+                               <div className="flex justify-between">
+                                  <span>Subtotal:</span>
+                                  <span>₹{lastInvoice.subtotal.toFixed(2)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                  <span>GST (18%):</span>
+                                  <span>₹{lastInvoice.gst.toFixed(2)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                  <span>Discount:</span>
+                                  <span>- ₹{lastInvoice.discount.toFixed(2)}</span>
+                              </div>
+                              <Separator/>
+                              <div className="flex justify-between font-bold text-base">
+                                  <span>Total:</span>
+                                  <span>₹{lastInvoice.total.toFixed(2)}</span>
+                              </div>
+                          </div>
+                      </div>
+                  </div>
+                )}
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => setInvoiceDialogOpen(false)}>Cancel</Button>
+                    <Button variant="outline" onClick={() => { setInvoiceDialogOpen(false); resetBill(); }}>Cancel</Button>
                     <Button onClick={handlePrint}>
                         <Printer className="mr-2 h-4 w-4" /> Print / Save PDF
                     </Button>
@@ -329,5 +368,3 @@ export default function BillingPage() {
     </div>
   );
 }
-
-    
