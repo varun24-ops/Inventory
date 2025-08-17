@@ -1,0 +1,193 @@
+
+"use client";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Search, Plus, Minus, Trash2, Save, Printer, IndianRupee, QrCode } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+const products = [
+  { id: 1, name: "Havells Fan", price: 2200, stock: 30 },
+  { id: 2, name: "Finolex Wires 1.5mm", price: 1800, stock: 15 },
+  { id: 3, name: "Anchor Switch", price: 45, stock: 250 },
+  { id: 4, name: "LED Bulb 9W", price: 120, stock: 500 },
+];
+
+const customers = [
+    { id: 'CUST001', name: 'Arjun Kumar', phone: '9876543210' },
+    { id: 'CUST002', name: 'Walk-in Customer', phone: '' },
+    { id: 'CUST003', name: 'Sunita Sharma', phone: '9876543211' },
+]
+
+export default function BillingPage() {
+  const [cart, setCart] = useState([]);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const addToCart = (product) => {
+    setCart((prevCart) => {
+      const existing = prevCart.find((item) => item.id === product.id);
+      if (existing) {
+        return prevCart.map((item) =>
+          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      }
+      return [...prevCart, { ...product, quantity: 1 }];
+    });
+  };
+
+  const updateQuantity = (productId, quantity) => {
+    if (quantity < 1) {
+      removeFromCart(productId);
+    } else {
+      setCart((prevCart) =>
+        prevCart.map((item) =>
+          item.id === productId ? { ...item, quantity } : item
+        )
+      );
+    }
+  };
+
+  const removeFromCart = (productId) => {
+    setCart((prevCart) => prevCart.filter((item) => item.id !== productId));
+  };
+  
+  const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  const gst = subtotal * 0.18;
+  const total = subtotal + gst;
+
+  const filteredProducts = products.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
+
+  return (
+    <div className="grid md:grid-cols-3 gap-6">
+      <div className="md:col-span-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline">Create Bill</CardTitle>
+            <div className="flex gap-2 pt-2">
+                <div className="relative flex-1">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        type="search"
+                        placeholder="Search products..."
+                        className="w-full pl-8"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
+                 <Button variant="outline" size="icon">
+                    <QrCode className="h-4 w-4" />
+                    <span className="sr-only">Scan Barcode</span>
+                </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Stock</TableHead>
+                  <TableHead>Price</TableHead>
+                  <TableHead></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredProducts.map((product) => (
+                  <TableRow key={product.id}>
+                    <TableCell className="font-medium">{product.name}</TableCell>
+                    <TableCell>{product.stock}</TableCell>
+                    <TableCell>₹{product.price.toFixed(2)}</TableCell>
+                    <TableCell className="text-right">
+                      <Button size="sm" onClick={() => addToCart(product)}>Add</Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div>
+        <Card className="sticky top-6">
+          <CardHeader>
+            <CardTitle className="font-headline">Bill Details</CardTitle>
+             <Select defaultValue="CUST002">
+                <SelectTrigger>
+                    <SelectValue placeholder="Select a customer" />
+                </SelectTrigger>
+                <SelectContent>
+                    {customers.map(c => (
+                         <SelectItem key={c.id} value={c.id}>
+                             <div className="flex items-center gap-2">
+                                <Avatar className="w-6 h-6">
+                                    <AvatarImage src={`https://placehold.co/40x40.png`} data-ai-hint="person portrait" />
+                                    <AvatarFallback>{c.name.substring(0,2)}</AvatarFallback>
+                                </Avatar>
+                                <span>{c.name}</span>
+                             </div>
+                         </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+          </CardHeader>
+          <CardContent>
+            {cart.length === 0 ? (
+                <p className="text-muted-foreground text-center">Your bill is empty</p>
+            ) : (
+                <div className="flex flex-col gap-4">
+                    {cart.map(item => (
+                        <div key={item.id} className="flex items-center justify-between">
+                            <div>
+                                <p className="font-medium">{item.name}</p>
+                                <p className="text-sm text-muted-foreground">₹{item.price.toFixed(2)}</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.id, item.quantity - 1)}><Minus className="h-3 w-3"/></Button>
+                                <span>{item.quantity}</span>
+                                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.id, item.quantity + 1)}><Plus className="h-3 w-3"/></Button>
+                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeFromCart(item.id)}><Trash2 className="h-3 w-3 text-red-500"/></Button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+            
+            <Separator className="my-4" />
+
+            <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                    <span>Subtotal</span>
+                    <span>₹{subtotal.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                    <span>GST (18%)</span>
+                    <span>₹{gst.toFixed(2)}</span>
+                </div>
+                 <div className="flex justify-between items-center">
+                    <span>Discount</span>
+                    <Input type="number" placeholder="₹0.00" className="w-24 h-8 text-right"/>
+                </div>
+                <Separator className="my-2" />
+                <div className="flex justify-between font-bold text-base">
+                    <span>Total</span>
+                    <span>₹{total.toFixed(2)}</span>
+                </div>
+            </div>
+          </CardContent>
+          <CardFooter className="flex-col gap-2">
+            <Button className="w-full">
+                <Save className="mr-2 h-4 w-4" /> Save Invoice
+            </Button>
+            <Button variant="outline" className="w-full">
+                <Printer className="mr-2 h-4 w-4" /> Save & Print
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+    </div>
+  );
+}
