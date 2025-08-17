@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
 
 export default function BillingPage() {
   const { toast } = useToast();
@@ -418,3 +419,5 @@ export default function BillingPage() {
     </div>
   );
 }
+
+    

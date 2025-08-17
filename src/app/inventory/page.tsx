@@ -169,7 +169,7 @@ export default function InventoryPage() {
                                             <div key={index} className="grid grid-cols-12 gap-2 items-center">
                                                 <div className="col-span-5"><Input placeholder="Product Name (must match existing)" value={row.productName} onChange={(e) => handleProductRowChange(index, 'productName', e.target.value)} /></div>
                                                 <div className="col-span-3"><Input type="number" placeholder="Quantity" value={row.quantity} onChange={(e) => handleProductRowChange(index, 'quantity', e.target.value)} /></div>
-                                                <div className="col-span-3"><Input type="number" placeholder="Cost per item" value={row.costPerItem} onChange={(e) => handleProductRowChange(index, 'costPerItem', e.target.value)} /></div>
+                                                <div className="col-span-3"><Input type="number" placeholder="Cost per item (₹)" value={row.costPerItem} onChange={(e) => handleProductRowChange(index, 'costPerItem', e.target.value)} /></div>
                                                 <div className="col-span-1">
                                                     <Button variant="ghost" size="icon" className="text-destructive" onClick={() => removeProductRow(index)} disabled={productRows.length === 1}>
                                                         <Trash2 className="h-4 w-4" />
@@ -231,4 +231,4 @@ export default function InventoryPage() {
     );
 }
 
-
+    

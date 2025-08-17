@@ -157,7 +157,7 @@ export default function DashboardPage() {
                     border: '1px solid hsl(var(--border))',
                     borderRadius: 'var(--radius)',
                   }}
-                   formatter={(value) => `₹${value.toLocaleString()}`}
+                   formatter={(value) => `₹${Number(value).toLocaleString()}`}
                 />
                 <Bar dataKey="sales" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -227,3 +227,4 @@ export default function DashboardPage() {
   );
 }
 
+    

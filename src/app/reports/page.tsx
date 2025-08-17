@@ -32,6 +32,7 @@ export default function ReportsPage() {
         const allProducts = JSON.parse(localStorage.getItem('products') || '[]');
 
         const filteredInvoices = allInvoices.filter(inv => {
+            if (!dateRange?.from || !dateRange?.to) return true;
             const invDate = new Date(inv.date);
             return invDate >= dateRange.from && invDate <= dateRange.to;
         });
@@ -100,7 +101,7 @@ export default function ReportsPage() {
         const encodedUri = encodeURI(csvContent);
         const link = document.createElement("a");
         link.setAttribute("href", encodedUri);
-        link.setAttribute("download", `report_${dateRange.from.toISOString().split('T')[0]}_to_${dateRange.to.toISOString().split('T')[0]}.csv`);
+        link.setAttribute("download", `report_${dateRange.from?.toISOString().split('T')[0]}_to_${dateRange.to?.toISOString().split('T')[0]}.csv`);
         document.body.appendChild(link);
         link.click();
     };
@@ -212,3 +213,5 @@ export default function ReportsPage() {
     </div>
   );
 }
+
+    
