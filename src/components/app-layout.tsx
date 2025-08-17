@@ -14,6 +14,7 @@ import {
   SidebarFooter,
   SidebarTrigger,
   SidebarInset,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import {
   LayoutDashboard,
@@ -44,6 +45,19 @@ const menuItems = [
   { href: "/inventory", label: "Inventory", icon: Warehouse },
   { href: "/reports", label: "Reports", icon: BarChart },
 ];
+
+
+const MobileSidebarTrigger = () => {
+    const { openMobile } = useSidebar();
+    if (openMobile) {
+        return null;
+    }
+    return (
+        <SidebarTrigger className="sm:hidden">
+            <Menu />
+        </SidebarTrigger>
+    )
+}
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -101,12 +115,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:px-6">
-            <SidebarTrigger className="sm:hidden">
-              <Menu />
-            </SidebarTrigger>
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/60 sm:justify-end sm:px-6">
+            <MobileSidebarTrigger />
             
-            <div className="flex items-center gap-4 ml-auto">
+            <div className="flex items-center gap-4">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="icon" className="h-8 w-8 rounded-full">
