@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Minus, Trash2, Save, Printer, QrCode } from "lucide-react";
+import { Search, Plus, Minus, Trash2, Save, Printer, QrCode, Eye } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
 const products = [
   { id: 1, name: "Havells Fan", price: 2200, stock: 30 },
@@ -24,11 +25,20 @@ const customers = [
     { id: 'CUST003', name: 'Sunita Sharma', phone: '9876543211' },
 ];
 
+const shopDetails = {
+    name: "PV Subramaniam Electricals",
+    address: "123, Main Bazaar, Near Clock Tower, Anytown, 123456",
+    phone: "9876543210",
+    gstin: "29ABCDE1234F1Z5",
+};
+
 export default function BillingPage() {
   const { toast } = useToast();
   const [cart, setCart] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [discount, setDiscount] = useState(0);
+  const [selectedCustomerId, setSelectedCustomerId] = useState('CUST002');
+  const [isInvoiceDialogOpen, setInvoiceDialogOpen] = useState(false);
 
   const addToCart = (product) => {
     setCart((prevCart) => {
@@ -58,6 +68,13 @@ export default function BillingPage() {
     setCart((prevCart) => prevCart.filter((item) => item.id !== productId));
   };
 
+  const resetBill = () => {
+    setCart([]);
+    setDiscount(0);
+    setSearchTerm("");
+    setSelectedCustomerId('CUST002');
+  };
+
   const handleSave = (print = false) => {
       if (cart.length === 0) {
           toast({
@@ -67,15 +84,36 @@ export default function BillingPage() {
           });
           return;
       }
-      const action = print ? "saved and sent for printing" : "saved";
+      
+      const action = print ? "saved and is ready for printing" : "saved";
       toast({
           title: "Invoice Saved",
           description: `The invoice has been successfully ${action}.`,
       });
-      // Reset state after saving
-      setCart([]);
-      setDiscount(0);
-      setSearchTerm("");
+
+      if (print) {
+          setInvoiceDialogOpen(true);
+      } else {
+          resetBill();
+      }
+  };
+
+  const handlePrint = () => {
+      const printContent = document.getElementById("invoice-print-area")?.innerHTML;
+      const printWindow = window.open('', '_blank', 'height=600,width=800');
+      if (printWindow && printContent) {
+          printWindow.document.write('<html><head><title>Invoice</title>');
+          printWindow.document.write('<style>body{font-family: Arial, sans-serif; margin: 2rem;} table{width: 100%; border-collapse: collapse;} th, td{border: 1px solid #ddd; padding: 8px;} th{background-color: #f2f2f2;} .text-right{text-align: right;} .font-bold{font-weight: bold;} .mt-4{margin-top: 1rem;} .mb-4{margin-bottom: 1rem;}</style>');
+          printWindow.document.write('</head><body>');
+          printWindow.document.write(printContent);
+          printWindow.document.write('</body></html>');
+          printWindow.document.close();
+          printWindow.focus();
+          printWindow.print();
+          printWindow.close();
+      }
+      setInvoiceDialogOpen(false);
+      resetBill();
   };
   
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
@@ -83,6 +121,7 @@ export default function BillingPage() {
   const total = subtotal + gst - discount;
 
   const filteredProducts = products.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
+  const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
   return (
     <div className="grid md:grid-cols-3 gap-6">
@@ -138,7 +177,7 @@ export default function BillingPage() {
         <Card className="sticky top-6">
           <CardHeader>
             <CardTitle className="font-headline">Bill Details</CardTitle>
-             <Select defaultValue="CUST002">
+             <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                 <SelectTrigger>
                     <SelectValue placeholder="Select a customer" />
                 </SelectTrigger>
@@ -212,11 +251,83 @@ export default function BillingPage() {
                 <Save className="mr-2 h-4 w-4" /> Save Invoice
             </Button>
             <Button variant="outline" className="w-full" onClick={() => handleSave(true)}>
-                <Printer className="mr-2 h-4 w-4" /> Save & Print
+                <Eye className="mr-2 h-4 w-4" /> View as PDF
             </Button>
           </CardFooter>
         </Card>
       </div>
+
+       <Dialog open={isInvoiceDialogOpen} onOpenChange={setInvoiceDialogOpen}>
+            <DialogContent className="sm:max-w-3xl">
+                <DialogHeader>
+                    <DialogTitle>Invoice</DialogTitle>
+                    <DialogDescription>
+                        Review the invoice below. You can print it or save it as a PDF.
+                    </DialogDescription>
+                </DialogHeader>
+                <div id="invoice-print-area" className="text-sm">
+                    <div className="mb-4">
+                        <h2 className="font-bold text-lg">{shopDetails.name}</h2>
+                        <p>{shopDetails.address}</p>
+                        <p>Phone: {shopDetails.phone}</p>
+                        <p>GSTIN: {shopDetails.gstin}</p>
+                    </div>
+                    <div className="mb-4">
+                        <h3 className="font-bold">Bill To:</h3>
+                        <p>{selectedCustomer?.name}</p>
+                        <p>{selectedCustomer?.phone}</p>
+                    </div>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Product</TableHead>
+                                <TableHead className="text-right">Quantity</TableHead>
+                                <TableHead className="text-right">Price</TableHead>
+                                <TableHead className="text-right">Amount</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {cart.map(item => (
+                                <TableRow key={item.id}>
+                                    <TableCell>{item.name}</TableCell>
+                                    <TableCell className="text-right">{item.quantity}</TableCell>
+                                    <TableCell className="text-right">₹{item.price.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">₹{(item.price * item.quantity).toFixed(2)}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                    <div className="mt-4 flex justify-end">
+                        <div className="w-64 space-y-2">
+                             <div className="flex justify-between">
+                                <span>Subtotal:</span>
+                                <span>₹{subtotal.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span>GST (18%):</span>
+                                <span>₹{gst.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span>Discount:</span>
+                                <span>- ₹{discount.toFixed(2)}</span>
+                            </div>
+                            <div className="flex justify-between font-bold text-base">
+                                <span>Total:</span>
+                                <span>₹{total.toFixed(2)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setInvoiceDialogOpen(false)}>Cancel</Button>
+                    <Button onClick={handlePrint}>
+                        <Printer className="mr-2 h-4 w-4" /> Print / Save PDF
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }
+
+    
