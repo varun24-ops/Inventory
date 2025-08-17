@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Minus, Trash2, Save, Printer, IndianRupee, QrCode } from "lucide-react";
+import { Search, Plus, Minus, Trash2, Save, Printer, QrCode } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useToast } from "@/hooks/use-toast";
 
 const products = [
   { id: 1, name: "Havells Fan", price: 2200, stock: 30 },
@@ -21,11 +22,13 @@ const customers = [
     { id: 'CUST001', name: 'Arjun Kumar', phone: '9876543210' },
     { id: 'CUST002', name: 'Walk-in Customer', phone: '' },
     { id: 'CUST003', name: 'Sunita Sharma', phone: '9876543211' },
-]
+];
 
 export default function BillingPage() {
+  const { toast } = useToast();
   const [cart, setCart] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [discount, setDiscount] = useState(0);
 
   const addToCart = (product) => {
     setCart((prevCart) => {
@@ -54,10 +57,30 @@ export default function BillingPage() {
   const removeFromCart = (productId) => {
     setCart((prevCart) => prevCart.filter((item) => item.id !== productId));
   };
+
+  const handleSave = (print = false) => {
+      if (cart.length === 0) {
+          toast({
+              variant: "destructive",
+              title: "Empty Bill",
+              description: "Cannot save an empty bill. Please add products.",
+          });
+          return;
+      }
+      const action = print ? "saved and sent for printing" : "saved";
+      toast({
+          title: "Invoice Saved",
+          description: `The invoice has been successfully ${action}.`,
+      });
+      // Reset state after saving
+      setCart([]);
+      setDiscount(0);
+      setSearchTerm("");
+  };
   
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const gst = subtotal * 0.18;
-  const total = subtotal + gst;
+  const total = subtotal + gst - discount;
 
   const filteredProducts = products.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
@@ -78,7 +101,7 @@ export default function BillingPage() {
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
-                 <Button variant="outline" size="icon">
+                 <Button variant="outline" size="icon" onClick={() => alert('Barcode scanner not implemented.')}>
                     <QrCode className="h-4 w-4" />
                     <span className="sr-only">Scan Barcode</span>
                 </Button>
@@ -169,7 +192,13 @@ export default function BillingPage() {
                 </div>
                  <div className="flex justify-between items-center">
                     <span>Discount</span>
-                    <Input type="number" placeholder="₹0.00" className="w-24 h-8 text-right"/>
+                    <Input 
+                        type="number" 
+                        placeholder="₹0.00" 
+                        className="w-24 h-8 text-right"
+                        value={discount === 0 ? '' : discount}
+                        onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
+                    />
                 </div>
                 <Separator className="my-2" />
                 <div className="flex justify-between font-bold text-base">
@@ -179,10 +208,10 @@ export default function BillingPage() {
             </div>
           </CardContent>
           <CardFooter className="flex-col gap-2">
-            <Button className="w-full">
+            <Button className="w-full" onClick={() => handleSave(false)}>
                 <Save className="mr-2 h-4 w-4" /> Save Invoice
             </Button>
-            <Button variant="outline" className="w-full">
+            <Button variant="outline" className="w-full" onClick={() => handleSave(true)}>
                 <Printer className="mr-2 h-4 w-4" /> Save & Print
             </Button>
           </CardFooter>

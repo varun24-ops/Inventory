@@ -1,13 +1,48 @@
 
 "use client";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useToast } from "@/hooks/use-toast";
 
 export default function SettingsPage() {
+    const { toast } = useToast();
+    const [shopDetails, setShopDetails] = useState({
+        name: "PV Subramaniam Electricals",
+        address: "123, Main Bazaar, Near Clock Tower, Anytown, 123456",
+        phone: "9876543210",
+        gstin: "29ABCDE1234F1Z5",
+    });
+    const [logoPreview, setLogoPreview] = useState("https://placehold.co/80x80.png");
+
+    const handleInputChange = (e) => {
+        const { id, value } = e.target;
+        setShopDetails(prev => ({...prev, [id]: value}));
+    };
+
+    const handleLogoChange = (e) => {
+        if (e.target.files && e.target.files[0]) {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setLogoPreview(reader.result as string);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+    
+    const handleSaveChanges = () => {
+        console.log("Saving changes:", { ...shopDetails, logo: logoPreview });
+        toast({
+            title: "Settings Saved",
+            description: "Your shop details have been updated successfully.",
+        });
+    };
+
     return (
         <div className="flex flex-col gap-6">
             <h1 className="text-3xl font-bold font-headline">Settings</h1>
@@ -21,34 +56,34 @@ export default function SettingsPage() {
                 <CardContent className="space-y-6">
                     <div className="flex items-center gap-4">
                         <Avatar className="h-20 w-20">
-                            <AvatarImage src="https://placehold.co/80x80.png" alt="Shop Logo" data-ai-hint="company logo" />
+                            <AvatarImage src={logoPreview} alt="Shop Logo" data-ai-hint="company logo" />
                             <AvatarFallback>PV</AvatarFallback>
                         </Avatar>
                         <div className="grid gap-1.5">
                             <Label htmlFor="logo">Shop Logo</Label>
-                            <Input id="logo" type="file" />
+                            <Input id="logo" type="file" onChange={handleLogoChange} accept="image/*"/>
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="shop-name">Shop Name</Label>
-                        <Input id="shop-name" defaultValue="PV Subramaniam Electricals" />
+                        <Label htmlFor="name">Shop Name</Label>
+                        <Input id="name" value={shopDetails.name} onChange={handleInputChange} />
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="address">Address</Label>
-                        <Textarea id="address" defaultValue="123, Main Bazaar, Near Clock Tower, Anytown, 123456" />
+                        <Textarea id="address" value={shopDetails.address} onChange={handleInputChange} />
                     </div>
                     <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="phone">Phone Number</Label>
-                            <Input id="phone" type="tel" defaultValue="9876543210" />
+                            <Input id="phone" type="tel" value={shopDetails.phone} onChange={handleInputChange} />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="gstin">GSTIN</Label>
-                            <Input id="gstin" defaultValue="29ABCDE1234F1Z5" />
+                            <Input id="gstin" value={shopDetails.gstin} onChange={handleInputChange} />
                         </div>
                     </div>
                     <div className="flex justify-end">
-                        <Button>Save Changes</Button>
+                        <Button onClick={handleSaveChanges}>Save Changes</Button>
                     </div>
                 </CardContent>
             </Card>

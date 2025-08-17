@@ -1,6 +1,6 @@
 
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -11,8 +11,9 @@ import { Label } from "@/components/ui/label";
 import { MoreHorizontal, PlusCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-const products = [
+const initialProducts = [
   { id: 'PROD001', name: 'Havells Ceiling Fan', brand: 'Havells', category: 'Fans', cost: 1800, price: 2200, stock: 30, photoUrl: 'https://placehold.co/40x40.png', "data-ai-hint": "ceiling fan" },
   { id: 'PROD002', name: 'Finolex Wires 1.5mm', brand: 'Finolex', category: 'Wires', cost: 1500, price: 1800, stock: 15, photoUrl: 'https://placehold.co/40x40.png', "data-ai-hint": "wire coil" },
   { id: 'PROD003', name: 'Anchor Roma Switch', brand: 'Anchor', category: 'Switches', cost: 30, price: 45, stock: 250, photoUrl: 'https://placehold.co/40x40.png', "data-ai-hint": "light switch" },
@@ -22,13 +23,86 @@ const products = [
 const lowStockThreshold = 20;
 
 export default function ProductsPage() {
+    const [products, setProducts] = useState(initialProducts);
     const [isDialogOpen, setDialogOpen] = useState(false);
+    const [selectedProduct, setSelectedProduct] = useState(null);
+    const [formData, setFormData] = useState({ name: '', brand: '', category: '', cost: '', price: '', stock: '' });
+    const [photoPreview, setPhotoPreview] = useState(null);
+
+    useEffect(() => {
+        if (selectedProduct) {
+            setFormData({
+                name: selectedProduct.name,
+                brand: selectedProduct.brand,
+                category: selectedProduct.category,
+                cost: selectedProduct.cost,
+                price: selectedProduct.price,
+                stock: selectedProduct.stock,
+            });
+            setPhotoPreview(selectedProduct.photoUrl);
+        } else {
+            setFormData({ name: '', brand: '', category: '', cost: '', price: '', stock: '' });
+            setPhotoPreview(null);
+        }
+    }, [selectedProduct]);
+
+    const handleInputChange = (e) => {
+        const { id, value } = e.target;
+        setFormData(prev => ({ ...prev, [id]: value }));
+    };
+
+    const handlePhotoChange = (e) => {
+        if (e.target.files && e.target.files[0]) {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setPhotoPreview(reader.result as string);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+    
+    const handleSubmit = () => {
+        const productData = {
+            ...formData,
+            cost: parseFloat(formData.cost) || 0,
+            price: parseFloat(formData.price) || 0,
+            stock: parseInt(formData.stock, 10) || 0,
+            photoUrl: photoPreview || 'https://placehold.co/40x40.png'
+        };
+
+        if (selectedProduct) {
+            setProducts(products.map(p => p.id === selectedProduct.id ? { ...selectedProduct, ...productData } : p));
+        } else {
+            const newProduct = {
+                id: `PROD${String(products.length + 1).padStart(3, '0')}`,
+                ...productData
+            };
+            setProducts([...products, newProduct]);
+        }
+        closeDialog();
+    };
+
+    const handleDelete = (productId) => {
+        setProducts(products.filter(p => p.id !== productId));
+    };
+
+    const openDialog = (product = null) => {
+        setSelectedProduct(product);
+        setDialogOpen(true);
+    };
+
+    const closeDialog = () => {
+        setSelectedProduct(null);
+        setDialogOpen(false);
+        setPhotoPreview(null);
+    };
 
     return (
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
                 <h1 className="text-3xl font-bold font-headline">Products</h1>
-                <Button onClick={() => setDialogOpen(true)}>
+                <Button onClick={() => openDialog()}>
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Product
                 </Button>
             </div>
@@ -76,8 +150,8 @@ export default function ProductsPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => setDialogOpen(true)}>Edit</DropdownMenuItem>
-                                                <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => openDialog(product)}>Edit</DropdownMenuItem>
+                                                <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(product.id)}>Delete</DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>
@@ -89,9 +163,9 @@ export default function ProductsPage() {
             </Card>
 
             <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-[480px]">
+                <DialogContent className="sm:max-w-[480px]" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={closeDialog}>
                     <DialogHeader>
-                        <DialogTitle>Add New Product</DialogTitle>
+                        <DialogTitle>{selectedProduct ? 'Edit Product' : 'Add New Product'}</DialogTitle>
                         <DialogDescription>
                             Enter product details below.
                         </DialogDescription>
@@ -99,37 +173,41 @@ export default function ProductsPage() {
                     <div className="grid gap-4 py-4">
                         <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="name" className="text-right">Name</Label>
-                            <Input id="name" placeholder="Product Name" className="col-span-3" />
+                            <Input id="name" placeholder="Product Name" className="col-span-3" value={formData.name} onChange={handleInputChange} />
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="brand" className="text-right">Brand</Label>
-                            <Input id="brand" placeholder="Product Brand" className="col-span-3" />
+                            <Input id="brand" placeholder="Product Brand" className="col-span-3" value={formData.brand} onChange={handleInputChange} />
                         </div>
                          <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="category" className="text-right">Category</Label>
-                            <Input id="category" placeholder="Product Category" className="col-span-3" />
+                            <Input id="category" placeholder="Product Category" className="col-span-3" value={formData.category} onChange={handleInputChange} />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                            <div className="grid grid-cols-2 items-center gap-2">
                                 <Label htmlFor="cost" className="text-right">Cost</Label>
-                                <Input id="cost" type="number" placeholder="₹" />
+                                <Input id="cost" type="number" placeholder="₹" value={formData.cost} onChange={handleInputChange} />
                             </div>
                             <div className="grid grid-cols-2 items-center gap-2">
                                 <Label htmlFor="price" className="text-right">Price</Label>
-                                <Input id="price" type="number" placeholder="₹" />
+                                <Input id="price" type="number" placeholder="₹" value={formData.price} onChange={handleInputChange} />
                             </div>
                         </div>
                          <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="stock" className="text-right">Stock</Label>
-                            <Input id="stock" type="number" placeholder="Initial quantity" className="col-span-3" />
+                            <Input id="stock" type="number" placeholder="Initial quantity" className="col-span-3" value={formData.stock} onChange={handleInputChange} />
                         </div>
                         <div className="grid grid-cols-4 items-center gap-4">
                             <Label htmlFor="photo" className="text-right">Photo</Label>
-                            <Input id="photo" type="file" className="col-span-3" />
+                             <div className="col-span-3 flex items-center gap-4">
+                                {photoPreview && <Avatar><AvatarImage src={photoPreview} /><AvatarFallback>P</AvatarFallback></Avatar>}
+                                <Input id="photo" type="file" className="flex-1" onChange={handlePhotoChange} accept="image/*" />
+                            </div>
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="submit" onClick={() => setDialogOpen(false)}>Save Product</Button>
+                         <Button variant="outline" onClick={closeDialog}>Cancel</Button>
+                        <Button type="submit" onClick={handleSubmit}>Save Product</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
