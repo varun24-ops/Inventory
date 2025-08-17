@@ -53,7 +53,7 @@ export default function ProductsPage() {
                                 <TableRow key={product.id}>
                                     <TableCell>
                                         <div className="flex items-center gap-4">
-                                            <Image src={product.photoUrl} alt={product.name} width={40} height={40} className="rounded-md" {...product} />
+                                            <Image src={product.photoUrl} alt={product.name} width={40} height={40} className="rounded-md" data-ai-hint={product['data-ai-hint']} />
                                             <div>
                                                 <div className="font-medium">{product.name}</div>
                                                 <div className="text-sm text-muted-foreground">{product.brand}</div>

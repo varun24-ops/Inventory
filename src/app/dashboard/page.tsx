@@ -144,7 +144,7 @@ export default function DashboardPage() {
                 <TableRow key={p.id}>
                   <TableCell>
                     <div className="flex items-center gap-4">
-                      <Image src={p.image} alt={p.name} width={40} height={40} className="rounded-md" {...p}/>
+                      <Image src={p.image} alt={p.name} width={40} height={40} className="rounded-md" data-ai-hint={p['data-ai-hint']}/>
                       <span className="font-medium">{p.name}</span>
                     </div>
                   </TableCell>
