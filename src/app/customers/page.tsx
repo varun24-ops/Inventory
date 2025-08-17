@@ -4,12 +4,13 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MoreHorizontal, PlusCircle, MessageSquare } from "lucide-react";
+import { MoreHorizontal, PlusCircle, MessageSquare, IndianRupee } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useToast } from "@/hooks/use-toast";
 
 const initialCustomers = [
   { id: 'CUST001', name: 'Arjun Kumar', phone: '9876543210', address: '123, MG Road, Bangalore', pending: 2500, photoUrl: 'https://placehold.co/40x40.png' },
@@ -19,14 +20,17 @@ const initialCustomers = [
 ];
 
 export default function CustomersPage() {
+    const { toast } = useToast();
     const [customers, setCustomers] = useState(initialCustomers);
     const [isDialogOpen, setDialogOpen] = useState(false);
+    const [isPaymentDialogOpen, setPaymentDialogOpen] = useState(false);
     const [selectedCustomer, setSelectedCustomer] = useState(null);
     const [formData, setFormData] = useState({ name: '', phone: '', address: '' });
+    const [paymentAmount, setPaymentAmount] = useState(0);
     const [photoPreview, setPhotoPreview] = useState(null);
 
     useEffect(() => {
-        if (selectedCustomer) {
+        if (selectedCustomer && isDialogOpen) {
             setFormData({
                 name: selectedCustomer.name,
                 phone: selectedCustomer.phone,
@@ -37,8 +41,7 @@ export default function CustomersPage() {
             setFormData({ name: '', phone: '', address: '' });
             setPhotoPreview(null);
         }
-    }, [selectedCustomer]);
-
+    }, [selectedCustomer, isDialogOpen]);
 
     const handleInputChange = (e) => {
         const { id, value } = e.target;
@@ -58,10 +61,9 @@ export default function CustomersPage() {
 
     const handleSubmit = () => {
         if (selectedCustomer) {
-            // Edit existing customer
-            setCustomers(customers.map(c => c.id === selectedCustomer.id ? { ...selectedCustomer, ...formData, photoUrl: photoPreview } : c));
+            setCustomers(customers.map(c => c.id === selectedCustomer.id ? { ...c, ...formData, photoUrl: photoPreview || c.photoUrl } : c));
+            toast({ title: "Customer Updated", description: `${formData.name}'s details have been updated.` });
         } else {
-            // Add new customer
             const newCustomer = {
                 id: `CUST${String(customers.length + 1).padStart(3, '0')}`,
                 ...formData,
@@ -69,6 +71,7 @@ export default function CustomersPage() {
                 photoUrl: photoPreview || 'https://placehold.co/40x40.png',
             };
             setCustomers([...customers, newCustomer]);
+            toast({ title: "Customer Added", description: `${formData.name} has been added to your customer list.` });
         }
         closeDialog();
     };
@@ -83,9 +86,47 @@ export default function CustomersPage() {
         setDialogOpen(false);
         setPhotoPreview(null);
     };
+    
+    const openPaymentDialog = (customer) => {
+        setSelectedCustomer(customer);
+        setPaymentAmount(customer.pending);
+        setPaymentDialogOpen(true);
+    };
+
+    const closePaymentDialog = () => {
+        setSelectedCustomer(null);
+        setPaymentDialogOpen(false);
+        setPaymentAmount(0);
+    };
+
+    const handlePaymentSubmit = () => {
+        if (!selectedCustomer || paymentAmount <= 0) return;
+
+        if (paymentAmount > selectedCustomer.pending) {
+            toast({
+                variant: "destructive",
+                title: "Invalid Amount",
+                description: "Payment amount cannot be greater than the pending dues.",
+            });
+            return;
+        }
+        
+        setCustomers(customers.map(c => 
+            c.id === selectedCustomer.id 
+            ? { ...c, pending: c.pending - paymentAmount }
+            : c
+        ));
+
+        toast({
+            title: "Payment Recorded",
+            description: `₹${paymentAmount.toFixed(2)} recorded for ${selectedCustomer.name}.`,
+        });
+
+        closePaymentDialog();
+    };
 
     const handleWhatsAppReminder = (customer) => {
-        const message = `Hello ${customer.name}, your payment of ₹${customer.pending.toFixed(2)} is due. Please pay at the earliest. – PV Subramaniam Electricals`;
+        const message = `Hello ${customer.name}, this is a friendly reminder that your payment of ₹${customer.pending.toFixed(2)} is due. Please clear it at your earliest convenience. Thank you! – ${'PV Subramaniam Electricals'}`;
         const whatsappUrl = `https://wa.me/${customer.phone}?text=${encodeURIComponent(message)}`;
         window.open(whatsappUrl, '_blank');
     };
@@ -129,7 +170,7 @@ export default function CustomersPage() {
                                         </div>
                                     </TableCell>
                                     <TableCell>{customer.phone}</TableCell>
-                                    <TableCell className={`text-right font-semibold ${customer.pending > 0 ? 'text-destructive' : ''}`}>
+                                    <TableCell className={`text-right font-semibold ${customer.pending > 0 ? 'text-destructive' : 'text-green-600'}`}>
                                         ₹{customer.pending.toFixed(2)}
                                     </TableCell>
                                     <TableCell className="text-right">
@@ -141,13 +182,20 @@ export default function CustomersPage() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => openDialog(customer)}>Edit</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => openDialog(customer)}>Edit Details</DropdownMenuItem>
                                                 <DropdownMenuItem>View History</DropdownMenuItem>
+                                                <DropdownMenuSeparator />
                                                 {customer.pending > 0 && (
+                                                  <>
+                                                    <DropdownMenuItem onClick={() => openPaymentDialog(customer)}>
+                                                        <IndianRupee className="mr-2 h-4 w-4" />
+                                                        Record Payment
+                                                    </DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => handleWhatsAppReminder(customer)}>
                                                         <MessageSquare className="mr-2 h-4 w-4" />
                                                         Send Reminder
                                                     </DropdownMenuItem>
+                                                  </>
                                                 )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -160,7 +208,7 @@ export default function CustomersPage() {
             </Card>
 
             <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-[425px]" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={closeDialog}>
+                <DialogContent className="sm:max-w-[425px]" onInteractOutside={(e) => {if(isDialogOpen) e.preventDefault()}} onEscapeKeyDown={closeDialog}>
                     <DialogHeader>
                         <DialogTitle>{selectedCustomer ? 'Edit Customer' : 'Add New Customer'}</DialogTitle>
                         <DialogDescription>
@@ -191,6 +239,41 @@ export default function CustomersPage() {
                     <DialogFooter>
                         <Button variant="outline" onClick={closeDialog}>Cancel</Button>
                         <Button type="submit" onClick={handleSubmit}>Save Customer</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={isPaymentDialogOpen} onOpenChange={setPaymentDialogOpen}>
+                <DialogContent className="sm:max-w-[425px]" onInteractOutside={(e) => {if(isPaymentDialogOpen) e.preventDefault()}} onEscapeKeyDown={closePaymentDialog}>
+                    <DialogHeader>
+                        <DialogTitle>Record Payment</DialogTitle>
+                        <DialogDescription>
+                            Record a payment for <span className="font-semibold">{selectedCustomer?.name}</span>.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                       <div className="space-y-2">
+                            <p className="text-sm text-muted-foreground">Current Pending Dues</p>
+                            <p className="text-2xl font-bold">₹{selectedCustomer?.pending.toFixed(2)}</p>
+                       </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="payment-amount">Payment Amount</Label>
+                            <div className="relative">
+                               <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                               <Input 
+                                 id="payment-amount" 
+                                 type="number" 
+                                 placeholder="Enter amount received" 
+                                 className="pl-8"
+                                 value={paymentAmount}
+                                 onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={closePaymentDialog}>Cancel</Button>
+                        <Button type="submit" onClick={handlePaymentSubmit}>Save Payment</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
